@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Anatomia 3D - Corpo Humano</title>
+    <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0a1628 0%, #1a2a4a 100%);
+            color: #e0e8f0;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .header {
+            background: rgba(10, 22, 40, 0.95);
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #2a9d8f;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 100;
+        }
+
+        .header h1 {
+            font-size: 1.5rem;
+            color: #2a9d8f;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .nav-buttons {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .nav-btn {
+            padding: 0.6rem 1.2rem;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .nav-btn.primary {
+            background: #2a9d8f;
+            color: white;
+        }
+
+        .nav-btn.secondary {
+            background: #e76f51;
+            color: white;
+        }
+
+        .nav-btn.game {
+            background: #9b59b6;
+            color: white;
+        }
+
+        .nav-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(42, 157, 143, 0.4);
+        }
+
+        .nav-btn.active {
+            box-shadow: 0 0 20px currentColor;
+        }
+
+        .main-container {
+            display: flex;
+            margin-top: 70px;
+            height: calc(100vh - 70px);
+        }
+
+        .sidebar {
+            width: 300px;
+            background: rgba(15, 30, 50, 0.95);
+            padding: 1.5rem;
+            overflow-y: auto;
+            border-right: 1px solid #2a4a6a;
+        }
+
+        .sidebar h2 {
+            color: #2a9d8f;
+            margin-bottom: 1rem;
+            font-size: 1.2rem;
+            border-bottom: 2px solid #2a9d8f;
+            padding-bottom: 0.5rem;
+        }
+
+        .part-list {
+            list-style: none;
+        }
+
+        .part-item {
+            padding: 0.8rem 1rem;
+            margin-bottom: 0.5rem;
+            background: rgba(42, 74, 106, 0.3);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-left: 3px solid transparent;
+        }
+
+        .part-item:hover {
+            background: rgba(42, 157, 143, 0.2);
+            border-left-color: #2a9d8f;
+            transform: translateX(5px);
+        }
+
+        .part-item.selected {
+            background: rgba(42, 157, 143, 0.3);
+            border-left-color: #2a9d8f;
+        }
+
+        .part-item.organ {
+            border-left-color: transparent;
+        }
+
+        .part-item.organ:hover,
+        .part-item.organ.selected {
+            border-left-color: #e76f51;
+            background: rgba(231, 111, 81, 0.2);
+        }
+
+        .canvas-container {
+            flex: 1;
+            position: relative;
+            min-height: 500px;
+        }
+
+        #canvas3d {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .info-panel {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            background: rgba(10, 22, 40, 0.95);
+            border-radius: 12px;
+            padding: 1.5rem;
+            border: 1px solid #2a9d8f;
+            max-height: 200px;
+            overflow-y: auto;
+            transition: all 0.3s ease;
+        }
+
+        .info-panel h3 {
+            color: #2a9d8f;
+            margin-bottom: 0.5rem;
+            font-size: 1.3rem;
+        }
+
+        .info-panel p {
+            color: #b0c4de;
+            line-height: 1.6;
+        }
+
+        .instructions {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(10, 22, 40, 0.9);
+            padding: 1rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            color: #8aa8c8;
+        }
+
+        /* Quiz Modal */
+        .quiz-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 200;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .quiz-modal.active {
+            display: flex;
+        }
+
+        .quiz-container {
+            background: linear-gradient(135deg, #1a2a4a 0%, #0a1628 100%);
+            border-radius: 20px;
+            padding: 2rem;
+            max-width: 600px;
+            width: 90%;
+            border: 2px solid #2a9d8f;
+            box-shadow: 0 0 50px rgba(42, 157, 143, 0.3);
+        }
+
+        .quiz-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .quiz-header h2 {
+            color: #2a9d8f;
+        }
+
+        .score-display {
+            background: rgba(42, 157, 143, 0.2);
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-weight: bold;
+        }
+
+        .timer-bar {
+            height: 8px;
+            background: #1a2a4a;
+            border-radius: 4px;
+            margin-bottom: 1.5rem;
+            overflow: hidden;
+        }
+
+        .timer-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #2a9d8f, #e76f51);
+            border-radius: 4px;
+            transition: width 0.1s linear;
+        }
+
+        .question-text {
+            font-size: 1.3rem;
+            margin-bottom: 1.5rem;
+            text-align: center;
+            color: #e0e8f0;
+        }
+
+        .answers-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+
+        .answer-btn {
+            padding: 1rem;
+            background: rgba(42, 74, 106, 0.5);
+            border: 2px solid #2a4a6a;
+            border-radius: 10px;
+            color: #e0e8f0;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .answer-btn:hover {
+            background: rgba(42, 157, 143, 0.3);
+            border-color: #2a9d8f;
+            transform: scale(1.02);
+        }
+
+        .answer-btn.correct {
+            background: rgba(39, 174, 96, 0.5);
+            border-color: #27ae60;
+        }
+
+        .answer-btn.wrong {
+            background: rgba(231, 76, 60, 0.5);
+            border-color: #e74c3c;
+        }
+
+        .answer-btn:disabled {
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+
+        .quiz-progress {
+            text-align: center;
+            margin-top: 1rem;
+            color: #8aa8c8;
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: #e76f51;
+            border: none;
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            font-size: 1.5rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .close-btn:hover {
+            transform: rotate(90deg);
+            background: #c0392b;
+        }
+
+        .quiz-result {
+            text-align: center;
+            padding: 2rem;
+        }
+
+        .quiz-result h2 {
+            font-size: 2rem;
+            color: #2a9d8f;
+            margin-bottom: 1rem;
+        }
+
+        .final-score {
+            font-size: 4rem;
+            font-weight: bold;
+            color: #e76f51;
+            margin: 1rem 0;
+        }
+
+        .result-message {
+            font-size: 1.2rem;
+            color: #8aa8c8;
+            margin-bottom: 2rem;
+        }
+
+        .play-again-btn {
+            padding: 1rem 2rem;
+            background: #2a9d8f;
+            border: none;
+            border-radius: 10px;
+            color: white;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .play-again-btn:hover {
+            background: #238b7e;
+            transform: scale(1.05);
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .main-container {
+                flex-direction: column;
+            }
+
+            .sidebar {
+                width: 100%;
+                height: 200px;
+                border-right: none;
+                border-bottom: 1px solid #2a4a6a;
+            }
+
+            .answers-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <h1>Anatomia 3D - Corpo Humano</h1>
+        <div class="nav-buttons">
+            <button class="nav-btn primary active" onclick="showBones()">Ossos</button>
+            <button class="nav-btn secondary" onclick="showOrgans()">Orgaos</button>
+            <button class="nav-btn game" onclick="openQuiz()">Mini-Game Quiz</button>
+        </div>
+    </header>
+
+    <div class="main-container">
+        <aside class="sidebar">
+            <h2 id="sidebar-title">Sistema Esqueletico</h2>
+            <ul class="part-list" id="part-list">
+                <!-- Populated by JavaScript -->
+            </ul>
+        </aside>
+
+        <div class="canvas-container">
+            <canvas id="canvas3d"></canvas>
+            
+            <div class="instructions">
+                <strong>Controles:</strong><br>
+                Arrastar = Rotacionar<br>
+                Scroll = Zoom<br>
+                Clique = Selecionar
+            </div>
+
+            <div class="info-panel" id="info-panel">
+                <h3 id="info-title">Bem-vindo!</h3>
+                <p id="info-description">Clique em uma parte do corpo ou na lista lateral para ver informacoes detalhadas sobre ossos e orgaos do corpo humano.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quiz Modal -->
+    <div class="quiz-modal" id="quiz-modal">
+        <button class="close-btn" onclick="closeQuiz()">&times;</button>
+        <div class="quiz-container" id="quiz-content">
+            <!-- Quiz content populated by JavaScript -->
+        </div>
+    </div>
+
+    <script>
+        // Data
+        const bonesData = [
+            { id: 'cranio', name: 'Cranio', description: 'O cranio e composto por 22 ossos que protegem o cerebro e formam a estrutura da face. Inclui ossos como frontal, parietal, temporal e occipital.', position: { x: 0, y: 2.2, z: 0 }, size: 0.35 },
+            { id: 'mandibula', name: 'Mandibula', description: 'A mandibula e o unico osso movel do cranio. E responsavel pela mastigacao e articulacao da fala.', position: { x: 0, y: 1.85, z: 0.15 }, size: 0.2 },
+            { id: 'coluna_cervical', name: 'Coluna Cervical', description: 'As 7 vertebras cervicais sustentam a cabeca e permitem movimentos do pescoco. A primeira (atlas) sustenta o cranio.', position: { x: 0, y: 1.5, z: 0 }, size: 0.15 },
+            { id: 'clavicula', name: 'Claviculas', description: 'As claviculas conectam os ombros ao tronco. Sao os unicos ossos horizontais do corpo humano.', position: { x: 0, y: 1.2, z: 0.1 }, size: 0.4 },
+            { id: 'costelas', name: 'Costelas', description: 'O corpo possui 24 costelas (12 pares) que protegem os orgaos vitais como coracao e pulmoes.', position: { x: 0, y: 0.8, z: 0 }, size: 0.5 },
+            { id: 'coluna_toracica', name: 'Coluna Toracica', description: 'As 12 vertebras toracicas conectam-se as costelas e formam a parte media da coluna vertebral.', position: { x: 0, y: 0.7, z: -0.1 }, size: 0.2 },
+            { id: 'coluna_lombar', name: 'Coluna Lombar', description: 'As 5 vertebras lombares suportam a maior parte do peso corporal e permitem flexao do tronco.', position: { x: 0, y: 0.1, z: -0.1 }, size: 0.2 },
+            { id: 'pelve', name: 'Pelve', description: 'A pelve e formada pelo sacro, coccix e ossos do quadril. Suporta os orgaos abdominais e conecta a coluna as pernas.', position: { x: 0, y: -0.3, z: 0 }, size: 0.45 },
+            { id: 'umero', name: 'Umeros', description: 'O umero e o osso do braco superior. Conecta o ombro ao cotovelo e permite movimentos amplos do braco.', position: { x: 0.5, y: 0.7, z: 0 }, size: 0.35 },
+            { id: 'radio_ulna', name: 'Radio e Ulna', description: 'O radio e a ulna sao os ossos do antebraco. Permitem a rotacao do punho e movimento de pronacao/supinacao.', position: { x: 0.6, y: 0.2, z: 0 }, size: 0.3 },
+            { id: 'maos', name: 'Maos', description: 'Cada mao possui 27 ossos: 8 carpos, 5 metacarpos e 14 falanges. Permitem movimentos precisos e delicados.', position: { x: 0.7, y: -0.2, z: 0 }, size: 0.15 },
+            { id: 'femur', name: 'Femures', description: 'O femur e o osso mais longo e forte do corpo humano. Suporta o peso do corpo e permite caminhada.', position: { x: 0.2, y: -0.9, z: 0 }, size: 0.5 },
+            { id: 'tibia_fibula', name: 'Tibia e Fibula', description: 'A tibia (canela) suporta o peso, enquanto a fibula auxilia na estabilidade do tornozelo.', position: { x: 0.2, y: -1.6, z: 0 }, size: 0.45 },
+            { id: 'pes', name: 'Pes', description: 'Cada pe possui 26 ossos que formam arcos para distribuir o peso e permitir locomocao.', position: { x: 0.2, y: -2.2, z: 0.1 }, size: 0.2 }
+        ];
+
+        const organsData = [
+            { id: 'cerebro', name: 'Cerebro', description: 'O cerebro e o centro de controle do corpo, pesando cerca de 1,4 kg. Controla pensamentos, memoria, emocoes e movimentos.', position: { x: 0, y: 2.1, z: 0 }, size: 0.3, color: 0xffb6c1 },
+            { id: 'olhos', name: 'Olhos', description: 'Os olhos captam luz e enviam sinais ao cerebro para formar imagens. Contem cerca de 120 milhoes de bastonetes.', position: { x: 0.12, y: 2.05, z: 0.25 }, size: 0.08, color: 0x87ceeb },
+            { id: 'coracao', name: 'Coracao', description: 'O coracao bombeia cerca de 7.500 litros de sangue por dia. Bate aproximadamente 100.000 vezes diariamente.', position: { x: 0.1, y: 0.9, z: 0.15 }, size: 0.2, color: 0xdc143c },
+            { id: 'pulmoes', name: 'Pulmoes', description: 'Os pulmoes realizam as trocas gasosas. Contem cerca de 300 milhoes de alveolos e processam 10.000 litros de ar por dia.', position: { x: 0, y: 0.85, z: 0 }, size: 0.4, color: 0xffa07a },
+            { id: 'figado', name: 'Figado', description: 'O figado e o maior orgao interno, com mais de 500 funcoes. Filtra o sangue e produz bile para digestao.', position: { x: 0.25, y: 0.4, z: 0.1 }, size: 0.3, color: 0x8b4513 },
+            { id: 'estomago', name: 'Estomago', description: 'O estomago armazena e digere alimentos usando acido cloridrico. Pode expandir para armazenar ate 1,5 litros.', position: { x: -0.15, y: 0.35, z: 0.1 }, size: 0.25, color: 0xf4a460 },
+            { id: 'pancreas', name: 'Pancreas', description: 'O pancreas produz insulina e enzimas digestivas. E essencial para o controle da glicose no sangue.', position: { x: 0, y: 0.2, z: 0.05 }, size: 0.2, color: 0xffd700 },
+            { id: 'intestinos', name: 'Intestinos', description: 'O intestino delgado mede cerca de 7 metros e o grosso 1,5 metros. Absorvem nutrientes e agua dos alimentos.', position: { x: 0, y: -0.1, z: 0.1 }, size: 0.35, color: 0xdeb887 },
+            { id: 'rins', name: 'Rins', description: 'Os rins filtram cerca de 180 litros de sangue por dia, produzindo 1-2 litros de urina. Regulam a pressao arterial.', position: { x: 0.2, y: 0.15, z: -0.1 }, size: 0.12, color: 0xcd5c5c },
+            { id: 'bexiga', name: 'Bexiga', description: 'A bexiga armazena urina ate 400-600 ml. E controlada por musculos voluntarios e involuntarios.', position: { x: 0, y: -0.4, z: 0.1 }, size: 0.12, color: 0xffefd5 },
+            { id: 'baco', name: 'Baco', description: 'O baco filtra o sangue e armazena globulos brancos. Faz parte do sistema imunologico e linfatico.', position: { x: -0.3, y: 0.45, z: 0 }, size: 0.1, color: 0x800020 }
+        ];
+
+        const quizQuestions = [
+            { question: 'Qual e o maior osso do corpo humano?', answers: ['Femur', 'Tibia', 'Umero', 'Coluna'], correct: 0 },
+            { question: 'Quantas costelas o corpo humano possui?', answers: ['20', '22', '24', '26'], correct: 2 },
+            { question: 'Qual orgao bombeia sangue pelo corpo?', answers: ['Pulmao', 'Figado', 'Coracao', 'Rim'], correct: 2 },
+            { question: 'Quantos ossos tem cada mao?', answers: ['19', '27', '32', '21'], correct: 1 },
+            { question: 'Qual e o maior orgao interno do corpo?', answers: ['Coracao', 'Figado', 'Pulmao', 'Estomago'], correct: 1 },
+            { question: 'Quantas vertebras tem a coluna cervical?', answers: ['5', '7', '12', '9'], correct: 1 },
+            { question: 'Qual orgao produz insulina?', answers: ['Figado', 'Baco', 'Pancreas', 'Rim'], correct: 2 },
+            { question: 'Qual osso protege o cerebro?', answers: ['Mandibula', 'Cranio', 'Vertebra', 'Clavicula'], correct: 1 },
+            { question: 'Quantos litros de sangue o coracao bombeia por dia?', answers: ['2.500', '5.000', '7.500', '10.000'], correct: 2 },
+            { question: 'Qual e o unico osso movel do cranio?', answers: ['Frontal', 'Temporal', 'Mandibula', 'Parietal'], correct: 2 },
+            { question: 'Os rins fazem parte de qual sistema?', answers: ['Digestivo', 'Respiratorio', 'Urinario', 'Nervoso'], correct: 2 },
+            { question: 'Qual orgao filtra o sangue e armazena globulos brancos?', answers: ['Rim', 'Figado', 'Baco', 'Pulmao'], correct: 2 }
+        ];
+
+        // Three.js Setup
+        let scene, camera, renderer, bodyGroup;
+        let currentView = 'bones';
+        let selectedPart = null;
+        let meshes = [];
+
+        function init() {
+            const canvas = document.getElementById('canvas3d');
+            if (!canvas) return;
+            
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a1628);
+
+            const container = canvas.parentElement;
+            const width = container.clientWidth || window.innerWidth - 300;
+            const height = container.clientHeight || window.innerHeight - 70;
+            
+            camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 1000);
+            camera.position.set(0, 0.5, 5);
+
+            renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+            renderer.setSize(width, height);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+            // Lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(5, 5, 5);
+            scene.add(directionalLight);
+
+            const backLight = new THREE.DirectionalLight(0x2a9d8f, 0.3);
+            backLight.position.set(-5, 0, -5);
+            scene.add(backLight);
+
+            // Stars
+            addStars();
+
+            // Body group
+            bodyGroup = new THREE.Group();
+            scene.add(bodyGroup);
+
+            // Create body parts
+            createBones();
+
+            // Populate sidebar
+            populateSidebar(bonesData);
+
+            // Controls
+            setupControls();
+
+            // Raycaster for clicking
+            setupRaycaster();
+
+            // Animation
+            animate();
+
+            // Resize handler
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function addStars() {
+            const starGeometry = new THREE.BufferGeometry();
+            const starMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.02 });
+            
+            const starVertices = [];
+            for (let i = 0; i < 1000; i++) {
+                const x = (Math.random() - 0.5) * 100;
+                const y = (Math.random() - 0.5) * 100;
+                const z = (Math.random() - 0.5) * 100;
+                starVertices.push(x, y, z);
+            }
+            
+            starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starVertices, 3));
+            const stars = new THREE.Points(starGeometry, starMaterial);
+            scene.add(stars);
+        }
+
+        function createBones() {
+            clearMeshes();
+
+            bonesData.forEach(bone => {
+                const geometry = bone.id === 'cranio' 
+                    ? new THREE.SphereGeometry(bone.size, 32, 32)
+                    : bone.id === 'costelas' || bone.id === 'pelve'
+                    ? new THREE.TorusGeometry(bone.size * 0.8, 0.05, 8, 32, Math.PI)
+                    : new THREE.CapsuleGeometry(0.05, bone.size, 8, 16);
+
+                const material = new THREE.MeshStandardMaterial({
+                    color: 0xf5f5dc,
+                    roughness: 0.3,
+                    metalness: 0.1
+                });
+
+                const mesh = new THREE.Mesh(geometry, material);
+                mesh.position.set(bone.position.x, bone.position.y, bone.position.z);
+                mesh.userData = { type: 'bone', data: bone };
+                bodyGroup.add(mesh);
+                meshes.push(mesh);
+
+                // Mirror for arms and legs
+                if (['umero', 'radio_ulna', 'maos', 'femur', 'tibia_fibula', 'pes'].includes(bone.id)) {
+                    const mirrorMesh = mesh.clone();
+                    mirrorMesh.position.x = -bone.position.x;
+                    mirrorMesh.userData = { type: 'bone', data: bone };
+                    bodyGroup.add(mirrorMesh);
+                    meshes.push(mirrorMesh);
+                }
+            });
+        }
+
+        function createOrgans() {
+            clearMeshes();
+
+            // Create body outline
+            const outlineGeometry = new THREE.CapsuleGeometry(0.4, 2, 16, 32);
+            const outlineMaterial = new THREE.MeshStandardMaterial({
+                color: 0x1a3a5a,
+                transparent: true,
+                opacity: 0.2,
+                side: THREE.DoubleSide
+            });
+            const outline = new THREE.Mesh(outlineGeometry, outlineMaterial);
+            outline.position.y = 0.5;
+            bodyGroup.add(outline);
+
+            organsData.forEach(organ => {
+                const geometry = organ.id === 'intestinos'
+                    ? new THREE.TorusGeometry(organ.size, 0.08, 8, 32)
+                    : organ.id === 'pulmoes'
+                    ? new THREE.SphereGeometry(organ.size * 0.6, 16, 16)
+                    : new THREE.SphereGeometry(organ.size, 16, 16);
+
+                const material = new THREE.MeshStandardMaterial({
+                    color: organ.color,
+                    roughness: 0.6,
+                    metalness: 0.1
+                });
+
+                const mesh = new THREE.Mesh(geometry, material);
+                mesh.position.set(organ.position.x, organ.position.y, organ.position.z);
+                mesh.userData = { type: 'organ', data: organ };
+                bodyGroup.add(mesh);
+                meshes.push(mesh);
+
+                // Paired organs
+                if (['olhos', 'pulmoes', 'rins'].includes(organ.id)) {
+                    const mirrorMesh = mesh.clone();
+                    mirrorMesh.position.x = -organ.position.x;
+                    mirrorMesh.userData = { type: 'organ', data: organ };
+                    bodyGroup.add(mirrorMesh);
+                    meshes.push(mirrorMesh);
+                }
+            });
+        }
+
+        function clearMeshes() {
+            meshes.forEach(mesh => {
+                bodyGroup.remove(mesh);
+                mesh.geometry.dispose();
+                mesh.material.dispose();
+            });
+            meshes = [];
+            
+            // Clear outline if exists
+            bodyGroup.children.forEach(child => {
+                if (child.material && child.material.opacity === 0.2) {
+                    bodyGroup.remove(child);
+                }
+            });
+        }
+
+        function populateSidebar(data) {
+            const list = document.getElementById('part-list');
+            list.innerHTML = '';
+            
+            data.forEach(item => {
+                const li = document.createElement('li');
+                li.className = `part-item ${currentView === 'organs' ? 'organ' : ''}`;
+                li.textContent = item.name;
+                li.onclick = () => selectPart(item);
+                list.appendChild(li);
+            });
+        }
+
+        function selectPart(item) {
+            document.getElementById('info-title').textContent = item.name;
+            document.getElementById('info-description').textContent = item.description;
+            
+            // Highlight in sidebar
+            document.querySelectorAll('.part-item').forEach(el => el.classList.remove('selected'));
+            event.target.classList.add('selected');
+
+            // Highlight mesh
+            meshes.forEach(mesh => {
+                if (mesh.userData.data && mesh.userData.data.id === item.id) {
+                    mesh.material.emissive = new THREE.Color(currentView === 'bones' ? 0x2a9d8f : 0xe76f51);
+                    mesh.material.emissiveIntensity = 0.5;
+                } else {
+                    mesh.material.emissive = new THREE.Color(0x000000);
+                    mesh.material.emissiveIntensity = 0;
+                }
+            });
+        }
+
+        function showBones() {
+            currentView = 'bones';
+            document.getElementById('sidebar-title').textContent = 'Sistema Esqueletico';
+            document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelector('.nav-btn.primary').classList.add('active');
+            createBones();
+            populateSidebar(bonesData);
+            resetInfo();
+        }
+
+        function showOrgans() {
+            currentView = 'organs';
+            document.getElementById('sidebar-title').textContent = 'Orgaos Internos';
+            document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelector('.nav-btn.secondary').classList.add('active');
+            createOrgans();
+            populateSidebar(organsData);
+            resetInfo();
+        }
+
+        function resetInfo() {
+            document.getElementById('info-title').textContent = currentView === 'bones' ? 'Sistema Esqueletico' : 'Orgaos Internos';
+            document.getElementById('info-description').textContent = 'Clique em uma parte do corpo ou na lista lateral para ver informacoes detalhadas.';
+        }
+
+        // Controls
+        let isDragging = false;
+        let previousMousePosition = { x: 0, y: 0 };
+
+        function setupControls() {
+            const canvas = document.getElementById('canvas3d');
+            
+            canvas.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                previousMousePosition = { x: e.clientX, y: e.clientY };
+            });
+
+            canvas.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                
+                const deltaX = e.clientX - previousMousePosition.x;
+                const deltaY = e.clientY - previousMousePosition.y;
+                
+                bodyGroup.rotation.y += deltaX * 0.01;
+                bodyGroup.rotation.x += deltaY * 0.01;
+                
+                previousMousePosition = { x: e.clientX, y: e.clientY };
+            });
+
+            canvas.addEventListener('mouseup', () => isDragging = false);
+            canvas.addEventListener('mouseleave', () => isDragging = false);
+
+            canvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                camera.position.z += e.deltaY * 0.01;
+                camera.position.z = Math.max(2, Math.min(10, camera.position.z));
+            });
+        }
+
+        // Raycaster
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        function setupRaycaster() {
+            const canvas = document.getElementById('canvas3d');
+            
+            canvas.addEventListener('click', (e) => {
+                if (isDragging) return;
+                
+                const rect = canvas.getBoundingClientRect();
+                mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+                mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+                
+                raycaster.setFromCamera(mouse, camera);
+                const intersects = raycaster.intersectObjects(meshes);
+                
+                if (intersects.length > 0) {
+                    const clicked = intersects[0].object;
+                    if (clicked.userData.data) {
+                        selectPartFromMesh(clicked.userData.data);
+                    }
+                }
+            });
+        }
+
+        function selectPartFromMesh(item) {
+            document.getElementById('info-title').textContent = item.name;
+            document.getElementById('info-description').textContent = item.description;
+            
+            // Highlight mesh
+            meshes.forEach(mesh => {
+                if (mesh.userData.data && mesh.userData.data.id === item.id) {
+                    mesh.material.emissive = new THREE.Color(currentView === 'bones' ? 0x2a9d8f : 0xe76f51);
+                    mesh.material.emissiveIntensity = 0.5;
+                } else {
+                    mesh.material.emissive = new THREE.Color(0x000000);
+                    mesh.material.emissiveIntensity = 0;
+                }
+            });
+        }
+
+        function onWindowResize() {
+            const canvas = document.getElementById('canvas3d');
+            const container = canvas.parentElement;
+            const width = container.clientWidth || window.innerWidth - 300;
+            const height = container.clientHeight || window.innerHeight - 70;
+            
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+            renderer.setSize(width, height);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (renderer && scene && camera) {
+                renderer.render(scene, camera);
+            }
+        }
+
+        // Quiz
+        let quizState = {
+            currentQuestion: 0,
+            score: 0,
+            timeLeft: 15,
+            timer: null,
+            answered: false
+        };
+
+        function openQuiz() {
+            document.getElementById('quiz-modal').classList.add('active');
+            resetQuiz();
+            showQuestion();
+        }
+
+        function closeQuiz() {
+            document.getElementById('quiz-modal').classList.remove('active');
+            clearInterval(quizState.timer);
+        }
+
+        function resetQuiz() {
+            quizState = {
+                currentQuestion: 0,
+                score: 0,
+                timeLeft: 15,
+                timer: null,
+                answered: false
+            };
+        }
+
+        function showQuestion() {
+            const question = quizQuestions[quizState.currentQuestion];
+            quizState.answered = false;
+            quizState.timeLeft = 15;
+
+            document.getElementById('quiz-content').innerHTML = `
+                <div class="quiz-header">
+                    <h2>Quiz de Anatomia</h2>
+                    <div class="score-display">Pontos: ${quizState.score}</div>
+                </div>
+                <div class="timer-bar">
+                    <div class="timer-fill" id="timer-fill" style="width: 100%"></div>
+                </div>
+                <div class="question-text">${question.question}</div>
+                <div class="answers-grid">
+                    ${question.answers.map((answer, index) => `
+                        <button class="answer-btn" onclick="checkAnswer(${index})">${answer}</button>
+                    `).join('')}
+                </div>
+                <div class="quiz-progress">Pergunta ${quizState.currentQuestion + 1} de ${quizQuestions.length}</div>
+            `;
+
+            startTimer();
+        }
+
+        function startTimer() {
+            clearInterval(quizState.timer);
+            quizState.timer = setInterval(() => {
+                quizState.timeLeft -= 0.1;
+                const percentage = (quizState.timeLeft / 15) * 100;
+                document.getElementById('timer-fill').style.width = percentage + '%';
+                
+                if (quizState.timeLeft <= 0) {
+                    clearInterval(quizState.timer);
+                    if (!quizState.answered) {
+                        checkAnswer(-1);
+                    }
+                }
+            }, 100);
+        }
+
+        function checkAnswer(selected) {
+            if (quizState.answered) return;
+            quizState.answered = true;
+            clearInterval(quizState.timer);
+
+            const question = quizQuestions[quizState.currentQuestion];
+            const buttons = document.querySelectorAll('.answer-btn');
+            
+            buttons.forEach((btn, index) => {
+                btn.disabled = true;
+                if (index === question.correct) {
+                    btn.classList.add('correct');
+                } else if (index === selected) {
+                    btn.classList.add('wrong');
+                }
+            });
+
+            if (selected === question.correct) {
+                const timeBonus = Math.floor(quizState.timeLeft);
+                quizState.score += 10 + timeBonus;
+            }
+
+            setTimeout(() => {
+                quizState.currentQuestion++;
+                if (quizState.currentQuestion < quizQuestions.length) {
+                    showQuestion();
+                } else {
+                    showResult();
+                }
+            }, 1500);
+        }
+
+        function showResult() {
+            const maxScore = quizQuestions.length * 25;
+            const percentage = Math.round((quizState.score / maxScore) * 100);
+            let message = '';
+            
+            if (percentage >= 80) message = 'Excelente! Voce e um especialista em anatomia!';
+            else if (percentage >= 60) message = 'Muito bem! Continue estudando!';
+            else if (percentage >= 40) message = 'Bom esforco! Pratique mais!';
+            else message = 'Continue aprendendo sobre o corpo humano!';
+
+            document.getElementById('quiz-content').innerHTML = `
+                <div class="quiz-result">
+                    <h2>Quiz Finalizado!</h2>
+                    <div class="final-score">${quizState.score}</div>
+                    <p>pontos</p>
+                    <div class="result-message">${message}</div>
+                    <button class="play-again-btn" onclick="resetQuiz(); showQuestion();">Jogar Novamente</button>
+                </div>
+            `;
+        }
+
+        // Initialize
+        init();
+    </script>
+</body>
+</html>
